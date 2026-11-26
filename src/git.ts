@@ -61,7 +61,9 @@ export class GitRepository {
         env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'Never', GIT_MERGE_AUTOEDIT: 'no', LC_ALL: 'C' },
       }, (error, stdout, stderr) => {
         if (error) {
-          const detail = error.killed ? 'Git timed out. Check repository state before retrying.' : redact(stderr.trim() || error.message);
+          // `push --porcelain` reports per-ref rejections ("!\t<refspec>\t[rejected] (fetch first)") on stdout, and some Git builds print no stderr hint.
+          const rejected = args[0] === 'push' ? stdout.split('\n').filter(line => line.startsWith('!\t')).map(line => line.split('\t').slice(1).join(' ').trim()) : [];
+          const detail = error.killed ? 'Git timed out. Check repository state before retrying.' : redact([...rejected, stderr.trim()].filter(Boolean).join('\n') || error.message);
           this.log(detail);
           reject(new GitError(detail, error.code ?? undefined));
         } else {

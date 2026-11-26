@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Show the per-branch rejection reason (for example `[rejected] (fetch first)`) when a push
+	is refused, even when Git prints no hint. Fix the version hook and hook installer when the
+	repository path uses Windows 8.3 short names.
 - Keep only Force Delete in branch actions, the context menu, and the Command Palette.
   Confirm with Yes/No instead of typing the branch name; retain worktree protections.
 - Add Checkout to branch actions, the context menu, and the Command Palette. Remote
