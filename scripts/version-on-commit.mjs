@@ -14,8 +14,8 @@ function versionParts(version) {
 }
 
 function updateVersion() {
-  const root = git('rev-parse', '--show-toplevel').trim();
-  const prefix = path.relative(root, extension).split(path.sep).join('/');
+  // Ask Git for the prefix: comparing paths breaks when they differ only in spelling (e.g. Windows 8.3 short names).
+  const prefix = git('rev-parse', '--show-prefix').trim().replace(/\/$/, '');
   const relative = name => prefix ? `${prefix}/${name}` : name;
   const staged = git('diff', '--cached', '--name-only', '-z').split('\0').filter(Boolean);
   if (!staged.some(name => !prefix || name.startsWith(`${prefix}/`))) { return; }

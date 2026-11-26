@@ -7,7 +7,16 @@ updates:
     groups:
       dev-dependencies:
         dependency-type: development
+    ignore:
+      # Must match engines.vscode; vsce rejects @types/vscode newer than the minimum supported VS Code. Bump both together by hand.
+      - dependency-name: "@types/vscode"
+      # Keep Node typings on the Node major the extension targets (engines.node / esbuild target).
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    groups:
+      github-actions:
+        patterns: ["*"]
