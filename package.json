@@ -1,0 +1,328 @@
+{
+  "name": "branch-harbor",
+  "displayName": "Branch Harbor",
+  "description": "Pull, push, sync and manage local Git branches without switching your working branch.",
+  "version": "1.0.9",
+  "publisher": "branch-harbor-local",
+  "author": "Sahitya Patel",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sahitya0000/BranchHarbor.git"
+  },
+  "bugs": {
+    "url": "https://github.com/sahitya0000/BranchHarbor/issues"
+  },
+  "homepage": "https://github.com/sahitya0000/BranchHarbor#readme",
+  "engines": {
+    "vscode": "^1.103.0",
+    "node": ">=22.18.0"
+  },
+  "categories": [
+    "SCM Providers",
+    "Other"
+  ],
+  "keywords": [
+    "git",
+    "branch",
+    "sync",
+    "pull",
+    "push",
+    "worktree",
+    "merge"
+  ],
+  "icon": "media/icon.png",
+  "galleryBanner": {
+    "color": "#163832",
+    "theme": "dark"
+  },
+  "main": "./dist/extension.js",
+  "extensionKind": [
+    "workspace"
+  ],
+  "extensionDependencies": [
+    "vscode.git"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    },
+    "virtualWorkspaces": {
+      "supported": false
+    }
+  },
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "branchHarbor",
+          "title": "Branch Harbor",
+          "icon": "media/harbor.svg"
+        }
+      ]
+    },
+    "views": {
+      "branchHarbor": [
+        {
+          "id": "branchHarbor.branches",
+          "name": "Branches",
+          "icon": "media/harbor.svg",
+          "contextualTitle": "Branch Harbor"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "branchHarbor.branches",
+        "contents": "No Git repositories are open.\n[Open Folder](command:vscode.openFolder)",
+        "when": "!branchHarbor.hasRepositories"
+      }
+    ],
+    "commands": [
+      {
+        "command": "branchHarbor.refresh",
+        "title": "Refresh Local and Remote Branches",
+        "category": "Branch Harbor",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "branchHarbor.search",
+        "title": "Search Local and Remote Branches",
+        "category": "Branch Harbor",
+        "icon": "$(search)"
+      },
+      {
+        "command": "branchHarbor.filterRemote",
+        "title": "Filter Remote Branches...",
+        "category": "Branch Harbor",
+        "icon": "$(filter)"
+      },
+      {
+        "command": "branchHarbor.zoomIn",
+        "title": "Zoom In (Entire VS Code Window)",
+        "category": "Branch Harbor",
+        "icon": "$(zoom-in)"
+      },
+      {
+        "command": "branchHarbor.zoomOut",
+        "title": "Zoom Out (Entire VS Code Window)",
+        "category": "Branch Harbor",
+        "icon": "$(zoom-out)"
+      },
+      {
+        "command": "branchHarbor.checkout",
+        "title": "Checkout Branch...",
+        "category": "Branch Harbor",
+        "icon": "$(git-branch)"
+      },
+      {
+        "command": "branchHarbor.create",
+        "title": "Create Branch From...",
+        "category": "Branch Harbor",
+        "icon": "$(add)"
+      },
+      {
+        "command": "branchHarbor.pull",
+        "title": "Pull Branch (Fast-Forward Only)",
+        "category": "Branch Harbor",
+        "icon": "$(arrow-down)"
+      },
+      {
+        "command": "branchHarbor.push",
+        "title": "Push Branch to Upstream",
+        "category": "Branch Harbor",
+        "icon": "$(arrow-up)"
+      },
+      {
+        "command": "branchHarbor.sync",
+        "title": "Sync Branch with Upstream",
+        "category": "Branch Harbor",
+        "icon": "$(sync)"
+      },
+      {
+        "command": "branchHarbor.publish",
+        "title": "Publish Branch...",
+        "category": "Branch Harbor",
+        "icon": "$(cloud-upload)"
+      },
+      {
+        "command": "branchHarbor.rename",
+        "title": "Rename Local Branch...",
+        "category": "Branch Harbor",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "branchHarbor.forceDelete",
+        "title": "Force Delete Local Branch...",
+        "category": "Branch Harbor",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "branchHarbor.merge",
+        "title": "Merge Branch into Current...",
+        "category": "Branch Harbor",
+        "icon": "$(git-merge)"
+      },
+      {
+        "command": "branchHarbor.copy",
+        "title": "Copy Branch Name",
+        "category": "Branch Harbor",
+        "icon": "$(copy)"
+      },
+      {
+        "command": "branchHarbor.actions",
+        "title": "Branch Actions...",
+        "category": "Branch Harbor"
+      },
+      {
+        "command": "branchHarbor.output",
+        "title": "Show Git Output",
+        "category": "Branch Harbor",
+        "icon": "$(output)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "branchHarbor.search",
+          "when": "view == branchHarbor.branches",
+          "group": "navigation@0"
+        },
+        {
+          "command": "branchHarbor.refresh",
+          "when": "view == branchHarbor.branches",
+          "group": "navigation@1"
+        },
+        {
+          "command": "branchHarbor.create",
+          "when": "view == branchHarbor.branches",
+          "group": "navigation@2"
+        },
+        {
+          "command": "branchHarbor.output",
+          "when": "view == branchHarbor.branches",
+          "group": "tools"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "branchHarbor.checkout",
+          "when": "view == branchHarbor.branches && viewItem =~ /^(local\\.inactive\\.|remote$)/",
+          "group": "2_branch@0"
+        },
+        {
+          "command": "branchHarbor.filterRemote",
+          "when": "view == branchHarbor.branches && viewItem == branchGroup",
+          "group": "inline@1"
+        },
+        {
+          "command": "branchHarbor.pull",
+          "when": "view == branchHarbor.branches && viewItem =~ /local.*tracked/",
+          "group": "inline@1"
+        },
+        {
+          "command": "branchHarbor.push",
+          "when": "view == branchHarbor.branches && viewItem =~ /local.*tracked/",
+          "group": "inline@2"
+        },
+        {
+          "command": "branchHarbor.sync",
+          "when": "view == branchHarbor.branches && viewItem =~ /local.*tracked/",
+          "group": "inline@3"
+        },
+        {
+          "command": "branchHarbor.publish",
+          "when": "view == branchHarbor.branches && viewItem =~ /local.*unpublished/",
+          "group": "inline@1"
+        },
+        {
+          "command": "branchHarbor.pull",
+          "when": "view == branchHarbor.branches && viewItem =~ /local.*tracked/",
+          "group": "1_sync@1"
+        },
+        {
+          "command": "branchHarbor.push",
+          "when": "view == branchHarbor.branches && viewItem =~ /local.*tracked/",
+          "group": "1_sync@2"
+        },
+        {
+          "command": "branchHarbor.sync",
+          "when": "view == branchHarbor.branches && viewItem =~ /local.*tracked/",
+          "group": "1_sync@3"
+        },
+        {
+          "command": "branchHarbor.merge",
+          "when": "view == branchHarbor.branches && viewItem =~ /^(local|remote)/ && !(viewItem =~ /current/)",
+          "group": "2_branch@1"
+        },
+        {
+          "command": "branchHarbor.create",
+          "when": "view == branchHarbor.branches && viewItem =~ /^(local|remote|repository)/",
+          "group": "2_branch@2"
+        },
+        {
+          "command": "branchHarbor.rename",
+          "when": "view == branchHarbor.branches && viewItem =~ /local.*inactive/",
+          "group": "2_branch@3"
+        },
+        {
+          "command": "branchHarbor.publish",
+          "when": "view == branchHarbor.branches && viewItem =~ /^local/",
+          "group": "3_tracking@1"
+        },
+        {
+          "command": "branchHarbor.forceDelete",
+          "when": "view == branchHarbor.branches && viewItem =~ /local.*inactive/",
+          "group": "4_delete@2"
+        },
+        {
+          "command": "branchHarbor.copy",
+          "when": "view == branchHarbor.branches && viewItem =~ /^(local|remote)/",
+          "group": "inline@4"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "branchHarbor.actions",
+          "when": "false"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Branch Harbor",
+      "properties": {
+        "branchHarbor.gitTimeoutSeconds": {
+          "type": "number",
+          "default": 120,
+          "minimum": 10,
+          "maximum": 1800,
+          "description": "Timeout for each Git command. Restart the extension host after changing this setting."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "build": "npm run check && node scripts/build.mjs",
+    "watch": "node scripts/build.mjs --watch",
+    "test": "node --experimental-strip-types --test test/*.test.ts",
+    "test:host": "npm run build && node scripts/test-host.mjs",
+    "verify": "npm run check && npm test && npm run build",
+    "vscode:prepublish": "npm run build",
+    "package": "npm run verify && vsce package --no-dependencies",
+    "release:check": "node scripts/release-check.mjs",
+    "hooks:install": "node scripts/install-hooks.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/vscode": "1.103.0",
+    "@vscode/test-electron": "^2.5.2",
+    "@vscode/vsce": "^3.6.0",
+    "esbuild": "^0.25.0",
+    "sharp": "^0.35.4",
+    "typescript": "^5.9.0"
+  }
+}
