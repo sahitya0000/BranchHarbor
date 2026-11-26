@@ -1,0 +1,10 @@
+**/*
+!dist/extension.js
+!media/icon.png
+!media/harbor.svg
+!package.json
+!README.md
+!CHANGELOG.md
+!LICENSE
+!SUPPORT.md
+!docs/**
