@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 1.1.1
+
+- First release on the Visual Studio Marketplace, as `sahityapatel.branch-harbor`.
+  Earlier VSIX builds used the local placeholder publisher `branch-harbor-local`;
+  uninstall that copy after installing from the Marketplace.
+
 ## 1.1.0
 
 - Show the per-branch rejection reason (for example `[rejected] (fetch first)`) when a push
