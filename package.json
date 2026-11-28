@@ -316,6 +316,9 @@
     "release:check": "node scripts/release-check.mjs",
     "hooks:install": "node scripts/install-hooks.mjs"
   },
+  "overrides": {
+    "minimatch": "^11.0.1"
+  },
   "devDependencies": {
     "@types/node": "^22.20.5",
     "@types/vscode": "1.103.0",
