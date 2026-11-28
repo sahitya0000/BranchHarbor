@@ -2,17 +2,15 @@
 
 ## Release Metadata
 
-The manifest declares the MIT license and points `repository`, `bugs`, and `homepage`
-at <https://github.com/sahitya0000/BranchHarbor>. The `publisher` field is the local
-placeholder `branch-harbor-local`, which is not a registered Marketplace identity.
+Branch Harbor is published to the Visual Studio Marketplace as
+[`sahityapatel.branch-harbor`](https://marketplace.visualstudio.com/items?itemName=sahityapatel.branch-harbor)
+by the [`sahityapatel`](https://marketplace.visualstudio.com/publishers/sahityapatel)
+publisher. The manifest declares the MIT license and points `repository`, `bugs`, and
+`homepage` at <https://github.com/sahitya0000/BranchHarbor>.
 
-Before publishing to the Visual Studio Marketplace (or Open VSX), the maintainer must:
-
-1. Set `publisher` in `package.json` to a Marketplace publisher ID they control.
-2. Confirm the extension name and display name are available on the Marketplace.
-
-`npm run release:check` fails until the publisher, license, repository, and issue
-tracker metadata are all configured.
+`npm run release:check` fails if the publisher, license, repository, or issue tracker
+metadata is missing or reset to a placeholder. Forks that publish their own build must
+use their own publisher ID and extension name.
 
 ## Reproducible Local Package
 
@@ -24,8 +22,7 @@ npm audit
 npm run package
 ```
 
-This produces `branch-harbor-<version>.vsix` without publishing. The placeholder
-publisher is fine for local testing and GitHub Release attachments.
+This produces `branch-harbor-<version>.vsix` without publishing.
 
 `npm run package` uses an allowlisted VSIX layout (`.vscodeignore`): runtime bundle,
 PNG/activity icons, manifest, README, changelog, license, support, and documentation.
@@ -44,9 +41,8 @@ The Marketplace icon is PNG; the Activity Bar icon uses a theme-aware monochrome
 - Test the minimum VS Code version and current stable on all supported desktop OSes.
 - Review `npx vsce ls --no-dependencies` and the final archive for unexpected files.
 - Commit, tag (`git tag v<version>`), and push the tag.
-- Attach the VSIX to a GitHub Release.
-- Optionally publish to the Marketplace. Authenticate to your publisher locally and
-  never commit publishing tokens to the repository, logs, or scripts.
+- Publish the exact VSIX you tested to the Marketplace, then attach it to a GitHub
+  Release for the tag.
 
 ```sh
 npm run release:check
@@ -54,7 +50,20 @@ npm run package
 npx vsce publish --packagePath branch-harbor-<version>.vsix
 ```
 
-See the official VS Code publishing documentation for Marketplace authentication:
+### Marketplace Authentication
+
+`vsce` authenticates with an Azure DevOps personal access token (PAT) belonging to a
+member of the `sahityapatel` publisher:
+
+1. Sign in to <https://dev.azure.com> with the Microsoft account that owns the publisher.
+2. Create a PAT with **Organization: All accessible organizations** and the
+   **Marketplace > Manage** scope. Keep its lifetime short.
+3. Run `npx vsce login sahityapatel` and paste the PAT when prompted. `vsce` stores it
+   in the operating system's credential store; `npx vsce logout sahityapatel` removes it.
+
+Never commit a PAT or paste it into issues, logs, or scripts. For automated publishing,
+store it as an encrypted CI secret and pass it through the `VSCE_PAT` environment variable.
+See the official guide for details:
 <https://code.visualstudio.com/api/working-with-extensions/publishing-extension>
 
 ## Optional: Version Every Commit

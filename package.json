@@ -2,10 +2,11 @@
   "name": "branch-harbor",
   "displayName": "Branch Harbor",
   "description": "Pull, push, sync and manage local Git branches without switching your working branch.",
-  "version": "1.1.0",
-  "publisher": "branch-harbor-local",
+  "version": "1.1.1",
+  "publisher": "sahityapatel",
   "author": "Sahitya Patel",
   "license": "MIT",
+  "pricing": "Free",
   "repository": {
     "type": "git",
     "url": "https://github.com/sahitya0000/BranchHarbor.git"

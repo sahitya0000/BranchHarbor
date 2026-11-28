@@ -1,5 +1,7 @@
 # Branch Harbor
 
+[![VS Code Marketplace](https://img.shields.io/visual-studio-marketplace/v/sahityapatel.branch-harbor?label=VS%20Code%20Marketplace)](https://marketplace.visualstudio.com/items?itemName=sahityapatel.branch-harbor)
+[![Installs](https://img.shields.io/visual-studio-marketplace/i/sahityapatel.branch-harbor)](https://marketplace.visualstudio.com/items?itemName=sahityapatel.branch-harbor)
 [![CI](https://github.com/sahitya0000/BranchHarbor/actions/workflows/ci.yml/badge.svg)](https://github.com/sahitya0000/BranchHarbor/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
@@ -20,8 +22,12 @@ index, and checked-out branch stay untouched. No temporary checkout, no hidden s
 
 ## Get Started
 
-1. Download the `.vsix` from [Releases](https://github.com/sahitya0000/BranchHarbor/releases)
-   (or [build it](#development)) and install it with **Extensions > ... > Install from VSIX**.
+1. Install **Branch Harbor** from the
+   [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=sahityapatel.branch-harbor):
+   search for it in the Extensions view, or run
+   `code --install-extension sahityapatel.branch-harbor`. You can also download the `.vsix`
+   from [Releases](https://github.com/sahitya0000/BranchHarbor/releases) (or
+   [build it](#development)) and use **Extensions > ... > Install from VSIX**.
 2. Open a repository and select **Branch Harbor** in the Activity Bar.
 3. Select **Refresh** (next to Search) to fetch remote branches.
 4. Work with a branch:
