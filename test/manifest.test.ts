@@ -45,8 +45,8 @@ test('manifest commands, menus, icons and trust declarations are consistent', ()
   const allMenus = (Object.values(manifest.contributes.menus) as { command: string }[][]).flat();
   assert.equal(allMenus.filter(entry => entry.command === 'branchHarbor.refresh').length, 1);
   assert.ok(!allMenus.some(entry => entry.command === 'branchHarbor.fetch'));
-  const toolbar = manifest.contributes.menus['view/title'] as { command: string; group: string }[];
-  assert.deepEqual(toolbar.filter(entry => entry.group.startsWith('navigation@'))
+  const toolbar = manifest.contributes.menus['view/title'] as { command: string; group: string; when: string }[];
+  assert.deepEqual(toolbar.filter(entry => entry.group.startsWith('navigation@') && entry.when === 'view == branchHarbor.branches')
     .sort((left, right) => left.group.localeCompare(right.group)).map(entry => entry.command),
   ['branchHarbor.search', 'branchHarbor.refresh', 'branchHarbor.create']);
   for (const entry of manifest.contributes.menus['view/item/context']) {
@@ -59,6 +59,22 @@ test('manifest commands, menus, icons and trust declarations are consistent', ()
   const copyMenus = manifest.contributes.menus['view/item/context'].filter((entry: { command: string }) => entry.command === 'branchHarbor.copy');
   assert.equal(copyMenus.length, 1);
   assert.equal(copyMenus[0].group, 'inline@4');
+});
+
+test('compare view contributes base selection, view toggles and internal-only row commands', () => {
+  assert.ok(manifest.contributes.views.branchHarbor.some((view: { id: string }) => view.id === 'branchHarbor.compare'));
+  const toolbar = manifest.contributes.menus['view/title'] as { command: string; when: string }[];
+  for (const command of ['changeBase', 'openAll', 'refresh', 'viewAsList', 'viewAsTree', 'toggleUncommitted']) {
+    assert.ok(toolbar.some(entry => entry.command === `branchHarbor.compare.${command}` && entry.when.startsWith('view == branchHarbor.compare')), command);
+  }
+  const hidden = manifest.contributes.menus.commandPalette.filter((entry: { when: string }) => entry.when === 'false').map((entry: { command: string }) => entry.command);
+  for (const command of ['openChange', 'openFile', 'openCommit']) { assert.ok(hidden.includes(`branchHarbor.compare.${command}`), command); }
+  const toggle = manifest.contributes.commands.find((entry: { command: string }) => entry.command === 'branchHarbor.compare.toggleUncommitted');
+  assert.equal(toggle.toggled, 'config.branchHarbor.compare.includeUncommitted');
+  const properties = manifest.contributes.configuration.properties;
+  assert.deepEqual(['baseBranch', 'includeUncommitted', 'viewAsTree', 'checkConflicts'].map(key => properties[`branchHarbor.compare.${key}`]?.default), ['', true, true, true]);
+  assert.ok(manifest.contributes.menus['view/item/context'].some((entry: { command: string; when: string }) =>
+    entry.command === 'branchHarbor.compare.setBase' && entry.when.startsWith('view == branchHarbor.branches')));
 });
 
 test('public release guard rejects placeholder ownership and accepts configured metadata', context => {

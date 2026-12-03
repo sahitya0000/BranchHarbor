@@ -1,13 +1,16 @@
 import * as vscode from 'vscode';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { rm, writeFile } from 'node:fs/promises';
+import * as path from 'node:path';
+import type { CompareTree } from '../../src/compareTree';
 import type { BranchTree } from '../../src/tree';
 import { searchPickerItems } from '../../src/tree';
 
 export async function run(): Promise<void> {
   const extension = vscode.extensions.all.find(extension => extension.packageJSON.name === 'branch-harbor');
   assert.ok(extension, 'Extension is installed in the development host');
-  const api = await extension.activate() as { tree: BranchTree };
+  const api = await extension.activate() as { tree: BranchTree; compareTree: CompareTree };
   assert.ok(extension.isActive);
   const commands = await vscode.commands.getCommands(true);
   for (const command of extension.packageJSON.contributes.commands as { command: string }[]) {
@@ -154,5 +157,30 @@ export async function run(): Promise<void> {
   await vscode.commands.executeCommand('branchHarbor.checkout', refreshedLocal);
   assert.equal(await repository.git.current(), 'refs/heads/main');
   await vscode.commands.executeCommand('branchHarbor.zoomOut');
-  console.log('Branch Harbor host smoke passed: activation, commands, Git discovery, commit ages, search, copy and window zoom.');
+  const root = (await api.compareTree.getChildren())[0];
+  assert.equal(root.description, 'main → origin/main', 'The fetched remote-tracking main is preferred over local main');
+  assert.ok((await api.compareTree.getChildren(root)).some(node => node.label === 'No changes compared to origin/main'));
+  const example = path.join(repository.git.root, 'example.txt');
+  const added = path.join(repository.git.root, 'compare-new.txt');
+  try {
+    await writeFile(example, 'Branch Harbor host test\nchanged\n');
+    await writeFile(added, 'new file\n');
+    await api.compareTree.getChildren();
+    const filesGroup = (await api.compareTree.getChildren(root)).find(node => node.label === 'Files Changed');
+    assert.ok(filesGroup);
+    assert.equal(filesGroup.description, '2 files · +1 −0');
+    const files = await api.compareTree.getChildren(filesGroup);
+    assert.deepEqual(files.map(node => [node.label, node.resourceUri?.query]), [['compare-new.txt', 'U'], ['example.txt', 'M']]);
+    await vscode.commands.executeCommand('branchHarbor.compare.openChange', files[1]);
+    const input = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+    assert.ok(input instanceof vscode.TabInputTextDiff, 'Clicking a changed file opens a diff');
+    assert.equal(input.original.scheme, 'branch-harbor');
+    assert.equal(input.modified.fsPath, vscode.Uri.file(example).fsPath, 'The working tree side stays editable');
+    assert.equal((await vscode.workspace.openTextDocument(input.original)).getText(), 'Branch Harbor host test\n');
+    await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+  } finally {
+    execFileSync('git', ['-C', repository.git.root, 'checkout', '--', 'example.txt']);
+    await rm(added, { force: true });
+  }
+  console.log('Branch Harbor host smoke passed: activation, commands, Git discovery, commit ages, search, copy, window zoom and compare with base.');
 }

@@ -58,6 +58,38 @@ The view supports keyboard navigation, screen readers, and light, dark, and
 high-contrast themes. To enlarge the UI, use **Zoom In / Zoom Out (Entire VS Code Window)**
 from the Command Palette. These zoom all of VS Code, not just this view.
 
+## Compare with Base
+
+The **Compare with Base** view previews what a pull request from the current branch into
+its base branch would contain, before you open one.
+
+- **Files Changed** lists every file changed since the branch left the base (the merge
+  base, like a pull request's three-dot diff), as a folder tree or flat list, with
+  Source Control style A/M/D/R/U badges and `+added −removed` line counts. Changes that
+  landed on the base after you branched are not shown.
+- **Click a file** for a side-by-side diff: the base version on the left, your file on the
+  right. With uncommitted changes included, the right side is the editable working-tree
+  file. Use the inline icon to open the file itself.
+- **Open All Changes** (toolbar, repository or folder row) opens every diff in one
+  multi-file diff editor.
+- **Commits** lists the commits the pull request would contain, and shows how far the base
+  has moved ahead (`N behind origin/main`). Click a commit to see its own changes.
+- **Merge conflicts** predicts which committed files would conflict with the base, using
+  `git merge-tree` (Git 2.38+). Nothing is merged, checked out, or written to your branch.
+- **Change Base Branch...** (toolbar or repository row) picks any local or remote branch
+  for that repository; the choice is remembered per workspace. In the Branches view,
+  **Use as Compare Base** on any branch does the same.
+- **Include Uncommitted Changes** (in the `...` menu) toggles between your working tree
+  (staged, unstaged, and untracked files) and committed changes only, exactly as a pull
+  request would show them.
+- **Fetch and Refresh Comparison** fetches remotes so the base is current. The view also
+  reloads when files, branches, or settings change.
+
+By default the base is `branchHarbor.compare.baseBranch`, or, when that is empty, the
+remote's default branch (`origin/HEAD`), then `main`, then `master`. Remote-tracking
+branches (for example `origin/main`) are preferred over local ones, since pull requests
+target the remote. Run `git remote set-head origin --auto` if `origin/HEAD` is missing.
+
 ## Actions
 
 | Action | What it does |
@@ -72,6 +104,7 @@ from the Command Palette. These zoom all of VS Code, not just this view.
 | Force Delete | Delete an inactive local branch, even if unmerged, after a Yes/No prompt. Never deletes the remote branch. |
 | Merge into Current | Merge a local or remote-tracking branch into the current branch. |
 | Copy Branch Name | Copy a local or remote branch name. |
+| Use as Compare Base | Show a pull request preview from the current branch into this branch in Compare with Base. |
 | Search | Find local and remote branches across repositories. |
 | Refresh | Fetch and prune remote-tracking refs, then reload status. Never changes local branches, tags, or files. |
 
@@ -133,6 +166,10 @@ from the Command Palette. These zoom all of VS Code, not just this view.
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `branchHarbor.gitTimeoutSeconds` | `120` | Per-command timeout (10–1800 seconds). Reload the window after changing. |
+| `branchHarbor.compare.baseBranch` | `""` | Default Compare with Base branch, such as `main` or `origin/main`. Empty detects `origin/HEAD`, then `main` or `master`. |
+| `branchHarbor.compare.includeUncommitted` | `true` | Include staged, unstaged, and untracked changes. Off shows committed changes only. |
+| `branchHarbor.compare.viewAsTree` | `true` | Show changed files as a folder tree instead of a flat list. |
+| `branchHarbor.compare.checkConflicts` | `true` | Predict merge conflicts with the base (Git 2.38+). |
 
 ## Troubleshooting
 

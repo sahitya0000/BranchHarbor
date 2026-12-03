@@ -1,5 +1,8 @@
 import * as vscode from 'vscode';
 import { GitRepository, redact } from './git';
+import { shortRef } from './comparison';
+import { ChangeNode, CommitNode, CompareContentProvider, CompareDecorationProvider, CompareRepositoryNode, CompareTree, FolderNode, contentScheme, contentUri } from './compareTree';
+import type { CompareNode, CompareSettings } from './compareTree';
 import { syncLabel } from './presentation';
 import { RefreshController } from './refresh';
 import { BranchTree, RepositoryNode, BranchNode, RemoteNode, searchPickerItems } from './tree';
@@ -18,7 +21,9 @@ interface GitApi {
 }
 
 type Selection = RepositoryNode | BranchItem | undefined;
-type Handler = (selection: Selection) => Promise<unknown>;
+type Handler<T> = (selection: T) => Promise<unknown>;
+
+const basesKey = 'branchHarbor.compare.bases';
 
 export async function activate(context: vscode.ExtensionContext) {
   if (!vscode.workspace.isTrusted) { return; }
@@ -27,6 +32,31 @@ export async function activate(context: vscode.ExtensionContext) {
   const view = vscode.window.createTreeView<TreeNode>('branchHarbor.branches', { treeDataProvider: tree, showCollapseAll: true });
   view.message = 'Remote status: last fetched refs';
   context.subscriptions.push(output, tree, view);
+  const compareSettings = (): CompareSettings => {
+    const configuration = vscode.workspace.getConfiguration('branchHarbor.compare');
+    return {
+      baseBranch: configuration.get<string>('baseBranch', ''),
+      includeUncommitted: configuration.get<boolean>('includeUncommitted', true),
+      viewAsTree: configuration.get<boolean>('viewAsTree', true),
+      checkConflicts: configuration.get<boolean>('checkConflicts', true),
+    };
+  };
+  const bases = {
+    get: (root: string) => context.workspaceState.get<Record<string, string>>(basesKey, {})[root],
+    set: (root: string, ref: string | undefined) => {
+      const { [root]: _previous, ...others } = context.workspaceState.get<Record<string, string>>(basesKey, {});
+      return context.workspaceState.update(basesKey, ref ? { ...others, [root]: ref } : others);
+    },
+  };
+  const compareTree = new CompareTree(() => tree.repositories.map(repository => repository.git), bases, compareSettings);
+  const compareView = vscode.window.createTreeView<CompareNode>('branchHarbor.compare', { treeDataProvider: compareTree, showCollapseAll: true });
+  const findGit = (root: string) => tree.repositories.find(repository => repository.git.root === root)?.git;
+  context.subscriptions.push(compareTree, compareView,
+    vscode.workspace.registerTextDocumentContentProvider(contentScheme, new CompareContentProvider(findGit)),
+    vscode.window.registerFileDecorationProvider(new CompareDecorationProvider()),
+    compareView.onDidChangeVisibility(() => { if (compareView.visible) { compareTree.refresh(); } }),
+    vscode.workspace.onDidChangeConfiguration(event => { if (event.affectsConfiguration('branchHarbor.compare')) { compareTree.refresh(); } }));
+  const refreshAll = () => { tree.refresh(); compareTree.refresh(); };
   const ageRefresh = setInterval(() => { if (view.visible) { tree.refresh(); } }, 60_000);
   context.subscriptions.push({ dispose: () => clearInterval(ageRefresh) },
     view.onDidChangeVisibility(() => { if (view.visible) { tree.refresh(); } }));
@@ -37,8 +67,8 @@ export async function activate(context: vscode.ExtensionContext) {
     if (await vscode.window.showErrorMessage(`Branch Harbor: ${message}`, 'Show Output') === 'Show Output') { output.show(true); }
   };
 
-  const register = (name: string, handler: Handler) => {
-    context.subscriptions.push(vscode.commands.registerCommand(`branchHarbor.${name}`, async (selection?: Selection) => {
+  const register = <T = Selection>(name: string, handler: Handler<T>) => {
+    context.subscriptions.push(vscode.commands.registerCommand(`branchHarbor.${name}`, async (selection: T) => {
       try {
         if (!vscode.workspace.isTrusted) { throw new Error('Trust this workspace to run Git operations.'); }
         return await handler(selection);
@@ -74,7 +104,7 @@ export async function activate(context: vscode.ExtensionContext) {
     try {
       await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: `Branch Harbor: ${title}`, cancellable: false }, operation);
       vscode.window.setStatusBarMessage(`$(check) Branch Harbor: ${title} completed`, 5000);
-    } finally { tree.refresh(); }
+    } finally { refreshAll(); }
   };
 
   const inputName = async (repository: RepositoryNode, title: string, value = '') => vscode.window.showInputBox({
@@ -89,7 +119,7 @@ export async function activate(context: vscode.ExtensionContext) {
   });
 
   register('output', async () => output.show(true));
-  const refreshController = new RefreshController(() => tree.repositories, () => tree.refresh(), error => {
+  const refreshController = new RefreshController(() => tree.repositories, refreshAll, error => {
     output.appendLine(`Automatic refresh failed: ${redact(error instanceof Error ? error.message : String(error))}`);
     vscode.window.setStatusBarMessage('Branch Harbor: automatic refresh failed; see Git Output', 10000);
   });
@@ -238,16 +268,99 @@ export async function activate(context: vscode.ExtensionContext) {
       }
     }
     if (!(item instanceof BranchNode) || !item.branch.current) { actions.push({ label: '$(git-merge) Merge into Current...', command: 'merge' }); }
-    actions.push({ label: '$(add) Create Branch From...', command: 'create' });
+    actions.push({ label: '$(add) Create Branch From...', command: 'create' },
+      { label: '$(git-compare) Use as Compare Base', description: 'Preview a pull request from the current branch into this one', command: 'compare.setBase' });
     const chosen = await vscode.window.showQuickPick(actions, { title: item.branch.name });
     if (chosen) { await vscode.commands.executeCommand(`branchHarbor.${chosen.command}`, item); }
   });
+
+  const chooseComparison = async (selection: unknown): Promise<CompareRepositoryNode | undefined> => {
+    if (selection instanceof CompareRepositoryNode) { return selection; }
+    const repository = await chooseRepository(undefined);
+    return repository && compareTree.node(repository.git);
+  };
+  const showComparison = async () => {
+    compareTree.refresh();
+    await vscode.commands.executeCommand('branchHarbor.compare.focus');
+  };
+  const updateSetting = async (key: string, value: boolean) => {
+    const configuration = vscode.workspace.getConfiguration('branchHarbor.compare');
+    const inspected = configuration.inspect(key);
+    const target = inspected?.workspaceFolderValue !== undefined ? vscode.ConfigurationTarget.WorkspaceFolder
+      : inspected?.workspaceValue !== undefined ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global;
+    await configuration.update(key, value, target);
+  };
+  register('compare.refresh', async () => perform('Fetch and refresh comparison', () => refreshController.run()));
+  register<unknown>('compare.changeBase', async selection => {
+    const node = await chooseComparison(selection);
+    if (!node) { return; }
+    const { git } = node;
+    const [local, remote, detected] = await Promise.all([git.branches(), git.remoteBranches(), git.resolveBase(compareSettings().baseBranch)]);
+    const current = bases.get(git.root);
+    type Choice = vscode.QuickPickItem & { ref?: string };
+    const marker = (ref: string) => ref === current ? 'Current base' : undefined;
+    const detectedName = detected ? shortRef(detected) : 'Not found';
+    const choices: Choice[] = [
+      { label: '$(settings) Default Base', description: current ? detectedName : `${detectedName} · Current base`, detail: 'Uses the branchHarbor.compare.baseBranch setting, or detects the remote default branch, then main or master.' },
+      { label: 'Remote Branches', kind: vscode.QuickPickItemKind.Separator },
+      ...remote.map(branch => ({ label: `$(cloud) ${branch.name}`, description: marker(branch.ref), ref: branch.ref })),
+      { label: 'Local Branches', kind: vscode.QuickPickItemKind.Separator },
+      ...local.map(branch => ({ label: `$(git-branch) ${branch.name}`, description: marker(branch.ref) ?? (branch.current ? 'Current branch' : undefined), ref: branch.ref })),
+    ];
+    const chosen = await vscode.window.showQuickPick(choices, { title: `Compare ${String(node.label)}: Choose Base Branch`, placeHolder: 'Pull request target branch', matchOnDescription: true });
+    if (!chosen) { return; }
+    await bases.set(git.root, chosen.ref);
+    await showComparison();
+  });
+  register('compare.setBase', async selection => {
+    const item = await chooseBranch(selection, true);
+    if (!item) { return; }
+    await bases.set(item.repository.git.root, item.branch.ref);
+    await showComparison();
+  });
+  register<ChangeNode>('compare.openChange', async node => {
+    if (!(node instanceof ChangeNode)) { return; }
+    const { left, right, title } = node.diff();
+    await vscode.commands.executeCommand('vscode.diff', left, right, title, { preview: true });
+  });
+  register<ChangeNode>('compare.openFile', async node => {
+    if (node instanceof ChangeNode && node.file.status !== 'D') { await vscode.commands.executeCommand('vscode.open', node.resource); }
+  });
+  register<unknown>('compare.openAll', async selection => {
+    const folder = selection instanceof FolderNode ? selection.folder.path : undefined;
+    const node = selection instanceof FolderNode ? selection.repository : await chooseComparison(selection);
+    const comparison = node?.comparison;
+    if (!node || !comparison) { return; }
+    const files = folder ? comparison.files.filter(file => file.path.startsWith(`${folder}/`)) : comparison.files;
+    if (!files.length) { vscode.window.setStatusBarMessage(`Branch Harbor: no changes compared to ${shortRef(comparison.base)}`, 5000); return; }
+    const resources = files.map(file => {
+      const change = new ChangeNode(node, comparison, file, true);
+      const { left, right } = change.diff();
+      return [change.resource, left, right];
+    });
+    const title = `${comparison.head ? shortRef(comparison.head) : 'HEAD'} ↔ ${shortRef(comparison.base)}`;
+    await vscode.commands.executeCommand('vscode.changes', folder ? `${folder} (${title})` : title, resources);
+  });
+  register<CommitNode>('compare.openCommit', async node => {
+    if (!(node instanceof CommitNode)) { return; }
+    const { git } = node.repository;
+    const { parent, files } = await git.commitChanges(node.commit.oid);
+    const resources = files.map(file => [
+      vscode.Uri.joinPath(vscode.Uri.file(git.root), file.path),
+      contentUri(git.root, file.status === 'A' ? undefined : parent, file.oldPath ?? file.path),
+      contentUri(git.root, file.status === 'D' ? undefined : node.commit.oid, file.path),
+    ]);
+    await vscode.commands.executeCommand('vscode.changes', `${node.commit.oid.slice(0, 8)} ${node.commit.subject}`, resources);
+  });
+  register('compare.viewAsTree', async () => updateSetting('viewAsTree', true));
+  register('compare.viewAsList', async () => updateSetting('viewAsTree', false));
+  register('compare.toggleUncommitted', async () => updateSetting('includeUncommitted', !compareSettings().includeUncommitted));
 
   const subscriptions = new Map<string, vscode.Disposable>();
   let refreshTimer: ReturnType<typeof setTimeout> | undefined;
   const scheduleRefresh = () => {
     if (refreshTimer) { clearTimeout(refreshTimer); }
-    refreshTimer = setTimeout(() => tree.refresh(), 300);
+    refreshTimer = setTimeout(refreshAll, 300);
   };
   context.subscriptions.push({ dispose: () => {
     if (refreshTimer) { clearTimeout(refreshTimer); }
@@ -264,7 +377,7 @@ export async function activate(context: vscode.ExtensionContext) {
     tree.repositories.push(new RepositoryNode(git));
     subscriptions.set(root, repository.state.onDidChange(scheduleRefresh));
     void vscode.commands.executeCommand('setContext', 'branchHarbor.hasRepositories', true);
-    tree.refresh();
+    refreshAll();
   };
   const remove = (repository: GitApiRepository) => {
     const root = repository.rootUri.fsPath;
@@ -273,11 +386,11 @@ export async function activate(context: vscode.ExtensionContext) {
     subscriptions.get(root)?.dispose();
     subscriptions.delete(root);
     void vscode.commands.executeCommand('setContext', 'branchHarbor.hasRepositories', tree.repositories.length > 0);
-    tree.refresh();
+    refreshAll();
   };
   context.subscriptions.push(api.onDidOpenRepository(add), api.onDidCloseRepository(remove),
     vscode.window.onDidChangeWindowState(state => { if (state.focused) { scheduleRefresh(); } }));
   for (const repository of api.repositories) { add(repository); }
   await vscode.commands.executeCommand('setContext', 'branchHarbor.hasRepositories', tree.repositories.length > 0);
-  return { tree };
+  return { tree, compareTree };
 }

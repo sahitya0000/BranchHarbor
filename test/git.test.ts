@@ -314,3 +314,70 @@ test('local and remote branch dates match their tip commit timestamps', async co
   assert.equal((await repository.branches()).find(branch => branch.name === 'main')?.committedAt, expected);
   assert.equal((await repository.remoteBranches()).find(branch => branch.name === 'origin/main')?.committedAt, expected);
 });
+test('compare previews a pull request: merge-base diff, divergence, commits and optional uncommitted files', async context => {
+  const { local, repository } = await fixture(context);
+  const mergeBase = git(local, 'rev-parse', 'HEAD');
+  git(local, 'switch', '-c', 'feature');
+  await writeFile(path.join(local, 'file.txt'), 'base\nmore\n');
+  git(local, 'commit', '-am', 'modify file');
+  const first = git(local, 'rev-parse', 'HEAD');
+  await writeFile(path.join(local, 'new.txt'), 'one\ntwo\n');
+  git(local, 'add', 'new.txt');
+  git(local, 'commit', '-m', 'add new');
+  git(local, 'switch', 'main');
+  await advance(local, 'main-only.txt');
+  git(local, 'switch', 'feature');
+  const base = await repository.resolveBase();
+  assert.equal(base, 'refs/remotes/origin/main');
+  const committed = await repository.compare(base!, false);
+  assert.equal(committed.mergeBase, mergeBase);
+  assert.equal(committed.head, 'refs/heads/feature');
+  assert.deepEqual([committed.ahead, committed.behind], [2, 1]);
+  assert.deepEqual(committed.commits.map(commit => commit.subject), ['add new', 'modify file']);
+  assert.deepEqual(committed.files, [
+    { status: 'M', path: 'file.txt', additions: 1, deletions: 0, binary: false },
+    { status: 'A', path: 'new.txt', additions: 2, deletions: 0, binary: false },
+  ], 'Base-only commits are excluded, as in a pull request');
+  assert.deepEqual(committed.conflicts, []);
+  await writeFile(path.join(local, 'new.txt'), 'one\ntwo\nthree\n');
+  await writeFile(path.join(local, 'untracked.txt'), 'draft\n');
+  const working = await repository.compare(base!, true);
+  assert.deepEqual(working.files.map(file => [file.status, file.path, file.additions]), [['M', 'file.txt', 1], ['A', 'new.txt', 3], ['U', 'untracked.txt', undefined]]);
+  assert.ok(!(await repository.compare(base!, false)).files.some(file => file.path === 'untracked.txt'));
+  assert.equal(git(local, 'status', '--porcelain'), 'M new.txt\n?? untracked.txt', 'Comparison leaves the index and working tree untouched');
+  assert.equal(await repository.showFile(mergeBase, 'file.txt'), 'base\n');
+  assert.equal(await repository.showFile(mergeBase, 'new.txt'), '');
+  await assert.rejects(repository.showFile('--output=x', 'file.txt'), /valid commit/);
+  assert.deepEqual(await repository.commitChanges(first), { parent: mergeBase, files: [{ status: 'M', path: 'file.txt' }] });
+  assert.deepEqual((await repository.commitChanges(mergeBase)).files, [{ status: 'A', path: 'file.txt' }], 'Root commits compare with an empty tree');
+});
+
+test('compare predicts conflicts and resolves configured, detected and missing base branches', async context => {
+  const { local, repository } = await fixture(context);
+  git(local, 'switch', '-c', 'feature');
+  await writeFile(path.join(local, 'file.txt'), 'feature\n');
+  git(local, 'commit', '-am', 'feature edit');
+  git(local, 'switch', 'main');
+  await writeFile(path.join(local, 'file.txt'), 'main\n');
+  git(local, 'commit', '-am', 'main edit');
+  git(local, 'push');
+  git(local, 'switch', 'feature');
+  const [major, minor] = git(local, '--version').match(/(\d+)\.(\d+)/)!.slice(1).map(Number);
+  const comparison = await repository.compare('refs/remotes/origin/main', false);
+  if (major > 2 || minor >= 38) { assert.deepEqual(comparison.conflicts, ['file.txt']); }
+  assert.equal((await repository.compare('refs/remotes/origin/main', false, false)).conflicts, undefined);
+  assert.equal(git(local, 'rev-parse', 'HEAD'), comparison.headOid, 'Conflict checks do not move HEAD');
+  assert.equal(git(local, 'status', '--porcelain'), '');
+  assert.equal(await repository.resolveBase('main'), 'refs/remotes/origin/main');
+  assert.equal(await repository.resolveBase('origin/main'), 'refs/remotes/origin/main');
+  assert.equal(await repository.resolveBase('refs/heads/main'), 'refs/heads/main');
+  assert.equal(await repository.resolveBase('missing'), undefined);
+  git(local, 'remote', 'set-head', 'origin', 'topic');
+  assert.equal(await repository.resolveBase(), 'refs/remotes/origin/topic');
+  await assert.rejects(repository.compare('refs/heads/missing', false), /was not found/);
+  git(local, 'switch', '--orphan', 'lonely');
+  await writeFile(path.join(local, 'file.txt'), 'lonely\n');
+  git(local, 'add', 'file.txt');
+  git(local, 'commit', '-m', 'unrelated');
+  await assert.rejects(repository.compare('refs/remotes/origin/main', false), /shares no history/);
+});

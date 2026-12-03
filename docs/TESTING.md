@@ -35,6 +35,16 @@ branch, and only Yes authorizes force deletion without a branch-name input.
 Versioning tests exercise successive commits, standalone/subfolder scope, manual bumps,
 retries, unstaged-file protection, and preservation of existing hooks in temporary repos.
 
+Compare with Base tests parse rename, binary, and tab-containing name-status/numstat
+output and verify compacted folder grouping. Git tests build a feature branch while the
+base moves on, then check merge-base (three-dot) file lists and line counts, ahead/behind
+counts, commit lists, untracked files only when uncommitted changes are included, unchanged
+status and HEAD, base file contents (including missing paths), per-commit and root-commit
+changes, predicted conflicts (Git 2.38+), configured/detected/missing base resolution, and
+unrelated histories. The command test confirms Use as Compare Base stores the base per
+repository. The host smoke opens the comparison, edits and adds files, and verifies the
+badges, line counts, and a diff whose base side is read-only and working side is the file.
+
 The host smoke launches a clean VS Code profile against a disposable repository.
 Checkout integration tests cover local and remote-tracking branches, detached HEAD,
 dirty/staged/untracked files, ongoing Git operations, linked worktrees, missing refs,
@@ -103,6 +113,10 @@ not evidence of execution on the others.
    its last-refresh time. After a minute, hover again to check the relative age.
 20. Leave the extension active for an hour and confirm the automatic fetch in Git output.
    Test a failing remote: the previous success time remains and other repositories refresh.
+21. On a feature branch, open Compare with Base. Check the detected base, file badges and
+   counts against the pull request (or `git diff --stat <base>...HEAD`), tree/list toggle,
+   file and folder Open All Changes, commit diffs, conflict prediction against a conflicting
+   base, Change Base Branch..., Use as Compare Base, and Include Uncommitted Changes.
 
 The automated host smoke does not replace interactive confirmation, authentication,
 cross-platform, visual-theme, or assistive-technology acceptance testing.

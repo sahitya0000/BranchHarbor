@@ -3,8 +3,12 @@
 ## Structure
 
 - `src/git.ts`: shell-free asynchronous Git operations; no VS Code dependency.
+- `src/comparison.ts`: Compare with Base data types, diff output parsing, and folder grouping;
+   no VS Code dependency.
 - `src/presentation.ts`: status and context-menu classification.
 - `src/tree.ts`: repository, local branch, and remote branch tree items.
+- `src/compareTree.ts`: Compare with Base tree items, read-only base-content documents,
+   and status-letter decorations.
 - `src/extension.ts`: Git extension discovery, lifecycle, command registration,
    quick picks, deletion confirmations, status-bar progress, and error reporting.
 - `scripts/`: bundling, icon generation, isolated VS Code host tests, release checks,
@@ -52,6 +56,30 @@ delete use Git porcelain, which preserves normal reflog/config behavior and work
 protections. The Git layer retains safe deletion for internal callers and tests, but the
 UI exposes only Force Delete, with a modal Yes/No confirmation warning about unmerged
 commits. No branch-name input is required, and only Yes authorizes deletion.
+
+## Compare with Base
+
+The comparison is read-only and uses pull-request (three-dot) semantics. Base resolution
+accepts a full ref, `remote/branch`, or a branch name, preferring remote-tracking refs
+(current upstream remote, then `origin`, then other remotes) over local branches. With no
+name, it follows `refs/remotes/<remote>/HEAD`, then `main`, then `master`. A per-repository
+override from Change Base is stored as a full ref in workspace state.
+
+Each load resolves HEAD and the base to commit IDs, computes their merge base, and runs
+`rev-list --left-right --count`, `diff --name-status`/`--numstat` (`-z`, rename detection,
+no external diff or textconv) from the merge base to HEAD or, with uncommitted changes, to
+the working tree, plus `ls-files --others --exclude-standard` for untracked files, and a
+log of up to 500 commits in `base..HEAD`. Working-tree reads use `--no-optional-locks`.
+When both sides have new commits, `merge-tree --write-tree --name-only` predicts conflicts;
+it may add unreachable objects to the object store but never touches refs, the index, or
+the working tree. Older Git versions simply omit the conflict row.
+
+Diff editors read base and commit content through the `branch-harbor:` document provider
+(`cat-file blob <commit>:<path>`, served only for open repositories; a missing path is an
+empty document). The working-tree side is the real file, so it stays editable. Rows use a
+private `branch-harbor-change:` resource URI so status-letter decorations never apply to
+Explorer or Source Control. The view reloads on repository state changes, window focus,
+visibility, setting changes, Branch Harbor operations, and Refresh, which fetches first.
 
 ## Concurrency and Failure Boundaries
 

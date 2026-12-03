@@ -1,6 +1,8 @@
 import { execFile } from 'node:child_process';
 import { access, realpath } from 'node:fs/promises';
 import * as path from 'node:path';
+import { mergeStats, parseNameStatus, parseNumstat, shortRef } from './comparison.ts';
+import type { ChangedFile, Comparison } from './comparison.ts';
 
 export interface Branch {
   name: string;
@@ -49,7 +51,8 @@ export class GitRepository {
     this.log = log;
   }
 
-  async run(args: string[]): Promise<string> {
+  /** `raw` keeps trailing whitespace (file contents); `allowedCodes` lists non-zero exit codes that still return stdout. */
+  async run(args: string[], options: { raw?: boolean; allowedCodes?: number[] } = {}): Promise<string> {
     this.log(`git ${args.map(arg => JSON.stringify(redact(arg))).join(' ')}`);
     return new Promise((resolve, reject) => {
       execFile(this.executable, ['-c', 'color.ui=false', ...args], {
@@ -60,14 +63,16 @@ export class GitRepository {
         encoding: 'utf8',
         env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'Never', GIT_MERGE_AUTOEDIT: 'no', LC_ALL: 'C' },
       }, (error, stdout, stderr) => {
-        if (error) {
+        if (error && !error.killed && typeof error.code === 'number' && options.allowedCodes?.includes(error.code)) {
+          resolve(options.raw ? stdout : stdout.trimEnd());
+        } else if (error) {
           // `push --porcelain` reports per-ref rejections ("!\t<refspec>\t[rejected] (fetch first)") on stdout, and some Git builds print no stderr hint.
           const rejected = args[0] === 'push' ? stdout.split('\n').filter(line => line.startsWith('!\t')).map(line => line.split('\t').slice(1).join(' ').trim()) : [];
           const detail = error.killed ? 'Git timed out. Check repository state before retrying.' : redact([...rejected, stderr.trim()].filter(Boolean).join('\n') || error.message);
           this.log(detail);
           reject(new GitError(detail, error.code ?? undefined));
         } else {
-          resolve(stdout.trimEnd());
+          resolve(options.raw ? stdout : stdout.trimEnd());
         }
       });
     });
@@ -293,5 +298,81 @@ export class GitRepository {
   async validateName(name: string): Promise<void> {
     if (!name || name === 'HEAD' || name.startsWith('-') || name.includes('@{')) { throw new GitError('Enter a valid, literal Git branch name.'); }
     await this.run(['check-ref-format', '--branch', name]);
+  }
+
+  /**
+   * Resolves a base branch name (for example `main`, `origin/main` or a full ref) to a full ref.
+   * Remote-tracking refs win over local branches because pull requests target the remote.
+   * Without a name, detects the remote default branch (`<remote>/HEAD`), then `main` and `master`.
+   */
+  async resolveBase(name = ''): Promise<string | undefined> {
+    const refs = new Set((await this.run(['for-each-ref', '--format=%(refname)', 'refs/heads/', 'refs/remotes/'])).split('\n').filter(Boolean));
+    const upstreamRemote = (await this.branches()).find(branch => branch.current)?.remote;
+    const remotes = [...new Set([upstreamRemote, 'origin', ...await this.remotes()])].filter((remote): remote is string => Boolean(remote) && remote !== '.');
+    const candidates = (branch: string) => [...remotes.map(remote => `refs/remotes/${remote}/${branch}`), `refs/heads/${branch}`];
+    const value = name.trim();
+    if (value) { return [value, `refs/remotes/${value}`, ...candidates(value)].find(ref => refs.has(ref)); }
+    for (const remote of remotes) {
+      const target = await this.run(['symbolic-ref', '--quiet', `refs/remotes/${remote}/HEAD`], { allowedCodes: [1, 128] });
+      if (target && refs.has(target)) { return target; }
+    }
+    return ['main', 'master'].flatMap(candidates).find(ref => refs.has(ref));
+  }
+
+  /** Read-only, pull-request style comparison: changes since the merge base of `base` and HEAD. */
+  async compare(base: string, includeUncommitted: boolean, checkConflicts = true): Promise<Comparison> {
+    const headOid = await this.run(['rev-parse', '--verify', '--quiet', 'HEAD^{commit}'], { allowedCodes: [1] });
+    if (!headOid) { throw new GitError('The repository has no commits yet.'); }
+    const baseOid = await this.run(['rev-parse', '--verify', '--quiet', '--end-of-options', `${base}^{commit}`], { allowedCodes: [1] });
+    if (!baseOid) { throw new GitError(`Base branch "${shortRef(base)}" was not found. Change the base branch or refresh.`); }
+    const mergeBase = await this.run(['merge-base', baseOid, headOid], { allowedCodes: [1] });
+    if (!mergeBase) { throw new GitError(`The current branch shares no history with "${shortRef(base)}".`); }
+    const target = includeUncommitted ? [] : [headOid];
+    const diff = ['--no-optional-locks', 'diff', '--no-ext-diff', '--no-textconv', '-M', '-z'];
+    const [counts, nameStatus, numstat, untracked, log, head] = await Promise.all([
+      this.run(['rev-list', '--left-right', '--count', `${baseOid}...${headOid}`]),
+      this.run([...diff, '--name-status', mergeBase, ...target, '--']),
+      this.run([...diff, '--numstat', mergeBase, ...target, '--']),
+      includeUncommitted ? this.run(['--no-optional-locks', 'ls-files', '--others', '--exclude-standard', '-z']) : Promise.resolve(''),
+      this.run(['log', '-z', '--max-count=500', '--format=%H%x1f%an%x1f%ct%x1f%s', `${baseOid}..${headOid}`, '--']),
+      this.current(),
+    ]);
+    const [behind, ahead] = counts.split(/\s+/).map(Number);
+    const files = mergeStats(parseNameStatus(nameStatus), parseNumstat(numstat));
+    for (const file of untracked.split('\0').filter(Boolean)) { files.push({ status: 'U', path: file }); }
+    const commits = log.split('\0').filter(Boolean).map(record => {
+      const [oid, author, committedAt, subject] = record.split('\x1f');
+      return { oid, author, subject, committedAt: Number(committedAt) * 1000 };
+    });
+    let conflicts: string[] | undefined;
+    if (checkConflicts) { conflicts = ahead && behind ? await this.mergeConflicts(baseOid, headOid) : []; }
+    return { base, baseOid, head, headOid, mergeBase, ahead, behind, files, commits, conflicts, includeUncommitted };
+  }
+
+  /** Predicts conflicting paths with `merge-tree` (Git 2.38+). Writes no refs, index or working-tree files. */
+  private async mergeConflicts(baseOid: string, headOid: string): Promise<string[] | undefined> {
+    try {
+      const output = await this.run(['merge-tree', '--write-tree', '--name-only', '--no-messages', baseOid, headOid], { allowedCodes: [1] });
+      const lines = output.split('\n').slice(1);
+      const end = lines.indexOf('');
+      return [...new Set(end === -1 ? lines : lines.slice(0, end))].filter(Boolean);
+    } catch { return undefined; }
+  }
+
+  /** Files changed by one commit, relative to its first parent. */
+  async commitChanges(oid: string): Promise<{ parent?: string; files: ChangedFile[] }> {
+    if (!/^[0-9a-f]{7,64}$/i.test(oid)) { throw new GitError('Choose a valid commit.'); }
+    const parent = (await this.run(['rev-list', '--parents', '--max-count=1', oid, '--'])).split(' ')[1];
+    const nameStatus = parent
+      ? await this.run(['diff', '--no-ext-diff', '--no-textconv', '-M', '-z', '--name-status', parent, oid, '--'])
+      : await this.run(['diff-tree', '--root', '--no-commit-id', '-r', '-M', '-z', '--name-status', oid, '--']);
+    return { parent, files: parseNameStatus(nameStatus) };
+  }
+
+  /** Returns file contents at a commit, or an empty string when the path does not exist there. */
+  async showFile(ref: string, file: string): Promise<string> {
+    if (!ref || !file) { return ''; }
+    if (!/^[0-9a-f]{7,64}$/i.test(ref)) { throw new GitError('Choose a valid commit.'); }
+    return this.run(['cat-file', 'blob', `${ref}:${file}`], { raw: true, allowedCodes: [128] });
   }
 }

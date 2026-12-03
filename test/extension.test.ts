@@ -40,10 +40,13 @@ test('branch clicks offer Checkout and only Force Delete, with explicit Yes/No c
     workspace: {
       isTrusted: true,
       getConfiguration: () => ({ get: () => 120 }),
+      registerTextDocumentContentProvider: disposable,
+      onDidChangeConfiguration: disposable,
     },
     window: {
       createOutputChannel: () => ({ ...disposable(), appendLine() {}, show() {} }),
       createTreeView: () => ({ ...disposable(), visible: false, onDidChangeVisibility: disposable }),
+      registerFileDecorationProvider: disposable,
       onDidChangeWindowState: disposable,
       setStatusBarMessage: disposable,
       withProgress: async (_options: unknown, operation: () => Promise<unknown>) => operation(),
@@ -86,7 +89,12 @@ test('branch clicks offer Checkout and only Force Delete, with explicit Yes/No c
     require: (name: string) => name === 'vscode' ? api : require(name),
   });
   assert.ok(module.exports.activate);
-  const extension = await module.exports.activate({ subscriptions } as vscode.ExtensionContext);
+  const state = new Map<string, unknown>();
+  const workspaceState = {
+    get: (key: string, fallback?: unknown) => state.get(key) ?? fallback,
+    update: async (key: string, value: unknown) => { state.set(key, value); },
+  };
+  const extension = await module.exports.activate({ subscriptions, workspaceState } as unknown as vscode.ExtensionContext);
   const repository = extension!.tree.repositories[0];
   repository.git.branches = async () => [{
     name: 'feature/test', ref: 'refs/heads/feature/test', current: false,
@@ -124,4 +132,8 @@ test('branch clicks offer Checkout and only Force Delete, with explicit Yes/No c
   assert.equal(JSON.stringify(warnings[0].items), JSON.stringify([
     { title: 'Yes' }, { title: 'No', isCloseAffordance: true },
   ]));
+
+  chosenCommand = 'compare.setBase';
+  await click();
+  assert.equal(JSON.stringify(state.get('branchHarbor.compare.bases')), JSON.stringify({ [process.cwd()]: 'refs/heads/feature/test' }));
 });

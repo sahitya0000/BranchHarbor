@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Add a **Compare with Base** view that previews a pull request from the current branch
+	into a configurable base branch: changed files since the merge base (tree or list, with
+	status badges and line counts), side-by-side diffs, Open All Changes for the repository
+	or a folder, the commits ahead and how far the base has moved, and predicted merge
+	conflicts. Choose the base per repository with Change Base Branch... or Use as Compare
+	Base, or set `branchHarbor.compare.baseBranch`; the default detects `origin/HEAD`, then
+	`main` or `master`. Toggle uncommitted changes to see exactly what a pull request shows.
+
 ## 1.1.1
 
 - First release on the Visual Studio Marketplace, as `sahityapatel.branch-harbor`.

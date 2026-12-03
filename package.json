@@ -72,6 +72,12 @@
           "name": "Branches",
           "icon": "media/harbor.svg",
           "contextualTitle": "Branch Harbor"
+        },
+        {
+          "id": "branchHarbor.compare",
+          "name": "Compare with Base",
+          "icon": "media/harbor.svg",
+          "contextualTitle": "Branch Harbor"
         }
       ]
     },
@@ -79,6 +85,11 @@
       {
         "view": "branchHarbor.branches",
         "contents": "No Git repositories are open.\n[Open Folder](command:vscode.openFolder)",
+        "when": "!branchHarbor.hasRepositories"
+      },
+      {
+        "view": "branchHarbor.compare",
+        "contents": "Open a Git repository to preview how a pull request from the current branch into its base branch would look.",
         "when": "!branchHarbor.hasRepositories"
       }
     ],
@@ -183,6 +194,66 @@
         "title": "Show Git Output",
         "category": "Branch Harbor",
         "icon": "$(output)"
+      },
+      {
+        "command": "branchHarbor.compare.refresh",
+        "title": "Fetch and Refresh Comparison",
+        "category": "Branch Harbor",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "branchHarbor.compare.changeBase",
+        "title": "Change Base Branch...",
+        "category": "Branch Harbor",
+        "icon": "$(git-compare)"
+      },
+      {
+        "command": "branchHarbor.compare.setBase",
+        "title": "Use as Compare Base",
+        "category": "Branch Harbor",
+        "icon": "$(git-compare)"
+      },
+      {
+        "command": "branchHarbor.compare.openAll",
+        "title": "Open All Changes",
+        "category": "Branch Harbor",
+        "icon": "$(diff-multiple)"
+      },
+      {
+        "command": "branchHarbor.compare.openChange",
+        "title": "Open Changes",
+        "category": "Branch Harbor",
+        "icon": "$(diff)"
+      },
+      {
+        "command": "branchHarbor.compare.openFile",
+        "title": "Open File",
+        "category": "Branch Harbor",
+        "icon": "$(go-to-file)"
+      },
+      {
+        "command": "branchHarbor.compare.openCommit",
+        "title": "Open Commit Changes",
+        "category": "Branch Harbor",
+        "icon": "$(git-commit)"
+      },
+      {
+        "command": "branchHarbor.compare.viewAsTree",
+        "title": "View as Tree",
+        "category": "Branch Harbor",
+        "icon": "$(list-tree)"
+      },
+      {
+        "command": "branchHarbor.compare.viewAsList",
+        "title": "View as List",
+        "category": "Branch Harbor",
+        "icon": "$(list-flat)"
+      },
+      {
+        "command": "branchHarbor.compare.toggleUncommitted",
+        "title": "Include Uncommitted Changes",
+        "category": "Branch Harbor",
+        "toggled": "config.branchHarbor.compare.includeUncommitted"
       }
     ],
     "menus": {
@@ -205,6 +276,41 @@
         {
           "command": "branchHarbor.output",
           "when": "view == branchHarbor.branches",
+          "group": "tools"
+        },
+        {
+          "command": "branchHarbor.compare.changeBase",
+          "when": "view == branchHarbor.compare",
+          "group": "navigation@0"
+        },
+        {
+          "command": "branchHarbor.compare.openAll",
+          "when": "view == branchHarbor.compare",
+          "group": "navigation@1"
+        },
+        {
+          "command": "branchHarbor.compare.refresh",
+          "when": "view == branchHarbor.compare",
+          "group": "navigation@2"
+        },
+        {
+          "command": "branchHarbor.compare.viewAsList",
+          "when": "view == branchHarbor.compare && config.branchHarbor.compare.viewAsTree",
+          "group": "navigation@3"
+        },
+        {
+          "command": "branchHarbor.compare.viewAsTree",
+          "when": "view == branchHarbor.compare && !config.branchHarbor.compare.viewAsTree",
+          "group": "navigation@3"
+        },
+        {
+          "command": "branchHarbor.compare.toggleUncommitted",
+          "when": "view == branchHarbor.compare",
+          "group": "1_options@1"
+        },
+        {
+          "command": "branchHarbor.output",
+          "when": "view == branchHarbor.compare",
           "group": "tools"
         }
       ],
@@ -283,11 +389,68 @@
           "command": "branchHarbor.copy",
           "when": "view == branchHarbor.branches && viewItem =~ /^(local|remote)/",
           "group": "inline@4"
+        },
+        {
+          "command": "branchHarbor.compare.setBase",
+          "when": "view == branchHarbor.branches && viewItem =~ /^(local|remote)/",
+          "group": "5_compare@1"
+        },
+        {
+          "command": "branchHarbor.compare.changeBase",
+          "when": "view == branchHarbor.compare && viewItem == compareRepository",
+          "group": "inline@1"
+        },
+        {
+          "command": "branchHarbor.compare.openAll",
+          "when": "view == branchHarbor.compare && viewItem =~ /^compare(Repository|Folder)$/",
+          "group": "inline@2"
+        },
+        {
+          "command": "branchHarbor.compare.changeBase",
+          "when": "view == branchHarbor.compare && viewItem == compareRepository",
+          "group": "1_compare@1"
+        },
+        {
+          "command": "branchHarbor.compare.openAll",
+          "when": "view == branchHarbor.compare && viewItem =~ /^compare(Repository|Folder)$/",
+          "group": "1_compare@2"
+        },
+        {
+          "command": "branchHarbor.compare.openFile",
+          "when": "view == branchHarbor.compare && viewItem == compareFile.present",
+          "group": "inline@1"
+        },
+        {
+          "command": "branchHarbor.compare.openChange",
+          "when": "view == branchHarbor.compare && viewItem =~ /^compareFile/",
+          "group": "1_open@1"
+        },
+        {
+          "command": "branchHarbor.compare.openFile",
+          "when": "view == branchHarbor.compare && viewItem == compareFile.present",
+          "group": "1_open@2"
+        },
+        {
+          "command": "branchHarbor.compare.openCommit",
+          "when": "view == branchHarbor.compare && viewItem == compareCommit",
+          "group": "1_open@1"
         }
       ],
       "commandPalette": [
         {
           "command": "branchHarbor.actions",
+          "when": "false"
+        },
+        {
+          "command": "branchHarbor.compare.openChange",
+          "when": "false"
+        },
+        {
+          "command": "branchHarbor.compare.openFile",
+          "when": "false"
+        },
+        {
+          "command": "branchHarbor.compare.openCommit",
           "when": "false"
         }
       ]
@@ -301,6 +464,26 @@
           "minimum": 10,
           "maximum": 1800,
           "description": "Timeout for each Git command. Restart the extension host after changing this setting."
+        },
+        "branchHarbor.compare.baseBranch": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Default base branch for **Compare with Base**, for example `main` or `origin/main`. Remote-tracking branches are preferred over local branches with the same name. Leave empty to detect the remote default branch (`origin/HEAD`), then `main` or `master`. **Change Base Branch...** overrides this per repository."
+        },
+        "branchHarbor.compare.includeUncommitted": {
+          "type": "boolean",
+          "default": true,
+          "description": "Include staged, unstaged and untracked changes in Compare with Base. Turn off to show only committed changes, exactly as a pull request would."
+        },
+        "branchHarbor.compare.viewAsTree": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show changed files in Compare with Base as a folder tree instead of a flat list."
+        },
+        "branchHarbor.compare.checkConflicts": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Predict merge conflicts between committed changes and the base branch with `git merge-tree` (Git 2.38+). No branch, index or working-tree file is changed."
         }
       }
     }
