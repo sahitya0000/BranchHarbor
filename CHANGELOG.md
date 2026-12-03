@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.2.0
+
 - Add a **Compare with Base** view that previews a pull request from the current branch
 	into a configurable base branch: changed files since the merge base (tree or list, with
 	status badges and line counts), side-by-side diffs, Open All Changes for the repository
