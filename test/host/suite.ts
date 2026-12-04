@@ -171,6 +171,10 @@ export async function run(): Promise<void> {
     assert.equal(filesGroup.description, '2 files · +1 −0');
     const files = await api.compareTree.getChildren(filesGroup);
     assert.deepEqual(files.map(node => [node.label, node.resourceUri?.query]), [['compare-new.txt', 'U'], ['example.txt', 'M']]);
+    const [untrackedChange, modifiedChange] = files.map(node => (node as unknown as { changes(): (vscode.Uri | undefined)[] }).changes());
+    assert.equal(untrackedChange[1], undefined, 'New files have no base side, so multi-diff shows them as added');
+    assert.equal(modifiedChange[1]?.path, modifiedChange[0]?.path, 'Base and working sides share the file path, so multi-diff does not report a rename');
+    assert.equal(modifiedChange[2]?.toString(), modifiedChange[0]?.toString());
     await vscode.commands.executeCommand('branchHarbor.compare.openChange', files[1]);
     const input = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
     assert.ok(input instanceof vscode.TabInputTextDiff, 'Clicking a changed file opens a diff');

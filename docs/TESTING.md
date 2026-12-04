@@ -44,6 +44,8 @@ changes, predicted conflicts (Git 2.38+), configured/detected/missing base resol
 unrelated histories. The command test confirms Use as Compare Base stores the base per
 repository. The host smoke opens the comparison, edits and adds files, and verifies the
 badges, line counts, and a diff whose base side is read-only and working side is the file.
+It also checks that multi-diff entries share one path per file and leave the base side of
+new files empty, so Open All Changes does not report renames.
 
 The host smoke launches a clean VS Code profile against a disposable repository.
 Checkout integration tests cover local and remote-tracking branches, detached HEAD,

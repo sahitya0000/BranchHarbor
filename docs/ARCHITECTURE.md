@@ -76,7 +76,9 @@ the working tree. Older Git versions simply omit the conflict row.
 
 Diff editors read base and commit content through the `branch-harbor:` document provider
 (`cat-file blob <commit>:<path>`, served only for open repositories; a missing path is an
-empty document). The working-tree side is the real file, so it stays editable. Rows use a
+empty document). Its URIs reuse the workspace file's path and carry the repository and commit
+in the query, so diff and multi-diff editors pair both sides as one file; multi-diff entries
+omit the missing side of added and deleted files. The working-tree side is the real file, so it stays editable. Rows use a
 private `branch-harbor-change:` resource URI so status-letter decorations never apply to
 Explorer or Source Control. The view reloads on repository state changes, window focus,
 visibility, setting changes, Branch Harbor operations, and Refresh, which fetches first.

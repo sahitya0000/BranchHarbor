@@ -1,43 +1,110 @@
-# Branch Harbor
+<p align="center">
+  <img src="media/icon.png" width="112" alt="Branch Harbor logo">
+</p>
 
-[![VS Code Marketplace](https://img.shields.io/visual-studio-marketplace/v/sahityapatel.branch-harbor?label=VS%20Code%20Marketplace)](https://marketplace.visualstudio.com/items?itemName=sahityapatel.branch-harbor)
-[![Installs](https://img.shields.io/visual-studio-marketplace/i/sahityapatel.branch-harbor)](https://marketplace.visualstudio.com/items?itemName=sahityapatel.branch-harbor)
-[![CI](https://github.com/sahitya0000/BranchHarbor/actions/workflows/ci.yml/badge.svg)](https://github.com/sahitya0000/BranchHarbor/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+<h1 align="center">Branch Harbor</h1>
 
-Manage your Git branches without leaving the one you are working on.
+<p align="center">
+  <b>See your pull request before you open it.</b><br>
+  Preview every file, commit, and merge conflict against your base branch. Then pull, push, and sync<br>
+  <b>any</b> branch without ever leaving the one you're working on.
+</p>
 
-Branch Harbor adds a VS Code sidebar that shows every local branch with its sync status.
-Pull, push, and sync **any** branch, not just the current one, while your working files,
-index, and checked-out branch stay untouched. No temporary checkout, no hidden stash.
+<p align="center">
+  <a href="https://marketplace.visualstudio.com/items?itemName=SahityaPatel.branch-harbor"><img src="https://img.shields.io/visual-studio-marketplace/v/sahityapatel.branch-harbor?label=VS%20Code%20Marketplace&color=0f766e" alt="VS Code Marketplace version"></a>
+  <a href="https://marketplace.visualstudio.com/items?itemName=SahityaPatel.branch-harbor"><img src="https://img.shields.io/visual-studio-marketplace/i/sahityapatel.branch-harbor?color=0f766e" alt="Installs"></a>
+  <a href="https://github.com/sahitya0000/BranchHarbor/actions/workflows/ci.yml"><img src="https://github.com/sahitya0000/BranchHarbor/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/sahitya0000/BranchHarbor/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT"></a>
+</p>
 
-![Branch Harbor sidebar showing local branches with sync status and filtered remote branches](media/screenshots/overview.png)
+<p align="center">
+  <a href="https://marketplace.visualstudio.com/items?itemName=SahityaPatel.branch-harbor"><b>Install free from the Marketplace</b></a> ·
+  <a href="#compare-with-base">Compare with Base</a> ·
+  <a href="#branches-without-switching">Branches</a> ·
+  <a href="#safety-and-limitations">Safety</a>
+</p>
 
-## Requirements
+![Compare with Base: changed files with status badges next to a side-by-side diff of the pull request](media/screenshots/compare-demo.gif)
 
-- VS Code 1.103+ on Windows, macOS, or Linux, with the built-in Git extension enabled.
-- Git 2.31+ and working Git authentication (credential helper or SSH agent).
-- A trusted, local workspace containing a Git repository. Remote SSH, WSL, and dev
-  containers work; browser-only and virtual workspaces do not.
+## Why Branch Harbor?
+
+- **🔍 No more pull request surprises.** See exactly which files, lines, and commits your
+  PR will contain, measured from the merge base just like GitHub, before you push.
+- **⚠️ Catch conflicts early.** Branch Harbor predicts which files will conflict with
+  `main`, and tells you how far `main` has moved since you branched.
+- **⚓ Never switch branches just to update one.** Pull, push, and sync *any* local branch
+  while your working tree, index, and checked-out branch stay exactly as they are.
+- **🛡️ Safe by design.** No force pushes, no hidden stashes, no resets. Pulls are
+  fast-forward only, and anything risky stops and tells you why.
 
 ## Get Started
 
 1. Install **Branch Harbor** from the
-   [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=sahityapatel.branch-harbor):
-   search for it in the Extensions view, or run
-   `code --install-extension sahityapatel.branch-harbor`. You can also download the `.vsix`
-   from [Releases](https://github.com/sahitya0000/BranchHarbor/releases) (or
-   [build it](#development)) and use **Extensions > ... > Install from VSIX**.
+   [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=SahityaPatel.branch-harbor),
+   or run `code --install-extension SahityaPatel.branch-harbor`.
 2. Open a repository and select **Branch Harbor** in the Activity Bar.
-3. Select **Refresh** (next to Search) to fetch remote branches.
-4. Work with a branch:
-   - **Hover** for Pull, Push, Sync, and Copy Branch Name.
-   - **Click** for the action picker.
-   - **Right-click** for the full menu.
+3. That's it. **Compare with Base** already shows your next pull request, and **Branches**
+   lists every branch with its sync status. Select **Refresh** to fetch the latest remote refs.
 
-   Every action is also in the Command Palette.
+You can also download the `.vsix` from [Releases](https://github.com/sahitya0000/BranchHarbor/releases)
+(or [build it](#development)) and use **Extensions > ... > Install from VSIX**.
 
-![Branch action picker listing Checkout, Pull, Push, Sync, Publish, Rename, Force Delete, Merge into Current, and Create Branch From](media/screenshots/actions.png)
+## Compare with Base
+
+**Your pull request, previewed in VS Code.** The Compare with Base view shows what a pull
+request from the current branch into its base branch would contain.
+
+![Compare with Base showing commits ahead, the base 2 commits ahead, a predicted merge conflict, and files changed with A/M/D/R/U badges and line counts](media/screenshots/compare.png)
+
+- **Files Changed** lists every file changed since the branch left the base (the merge
+  base, like a pull request's three-dot diff), as a folder tree or flat list, with
+  Source Control style A/M/D/R/U badges and `+added −removed` line counts. Changes that
+  landed on the base after you branched are not shown.
+- **Click a file** for a side-by-side diff: the base version on the left, your file on the
+  right. With uncommitted changes included, the right side is the editable working-tree
+  file. Use the inline icon to open the file itself.
+- **Commits** lists the commits the pull request would contain, and shows how far the base
+  has moved ahead (`N behind origin/main`). Click a commit to see its own changes.
+- **Merge conflicts** predicts which committed files would conflict with the base, using
+  `git merge-tree` (Git 2.38+). Nothing is merged, checked out, or written to your branch.
+
+![A commit's changes opened from the Commits list, next to the predicted conflict and changed files](media/screenshots/compare-commits.png)
+
+- **Open All Changes** (toolbar, repository or folder row) opens every diff in one
+  multi-file diff editor.
+
+![Open All Changes: every changed file of the pull request in one multi-file diff editor](media/screenshots/compare-open-all.png)
+
+- **Change Base Branch...** (toolbar or repository row) picks any local or remote branch
+  for that repository; the choice is remembered per workspace. In the Branches view,
+  **Use as Compare Base** on any branch does the same.
+- **Include Uncommitted Changes** (in the `...` menu) toggles between your working tree
+  (staged, unstaged, and untracked files) and committed changes only, exactly as a pull
+  request would show them.
+- **Fetch and Refresh Comparison** fetches remotes so the base is current. The view also
+  reloads when files, branches, or settings change.
+
+![Change Base Branch picker listing the default base, remote branches, and local branches](media/screenshots/compare-base.png)
+
+By default the base is `branchHarbor.compare.baseBranch`, or, when that is empty, the
+remote's default branch (`origin/HEAD`), then `main`, then `master`. Remote-tracking
+branches (for example `origin/main`) are preferred over local ones, since pull requests
+target the remote. Run `git remote set-head origin --auto` if `origin/HEAD` is missing.
+
+## Branches Without Switching
+
+The **Branches** view lists every local branch with its sync status: ahead, behind,
+diverged, unpublished, or upstream missing. Pull, push, and sync **any** branch, not just
+the current one, while your working files, index, and checked-out branch stay untouched.
+No temporary checkout, no hidden stash.
+
+![Branches view with sync status for every local branch, inline Pull, Push, Sync, and Copy actions, and filtered remote branches](media/screenshots/overview.png)
+
+- **Hover** a branch for Pull, Push, Sync, and Copy Branch Name.
+- **Click** it for the action picker, including **Use as Compare Base**.
+- **Right-click** for the full menu. Every action is also in the Command Palette.
+
+![Branch action picker listing Checkout, Pull, Push, Sync, Publish, Rename, Force Delete, Merge into Current, Create Branch From, and Use as Compare Base](media/screenshots/actions.png)
 
 ### Finding branches
 
@@ -58,37 +125,13 @@ The view supports keyboard navigation, screen readers, and light, dark, and
 high-contrast themes. To enlarge the UI, use **Zoom In / Zoom Out (Entire VS Code Window)**
 from the Command Palette. These zoom all of VS Code, not just this view.
 
-## Compare with Base
+## Requirements
 
-The **Compare with Base** view previews what a pull request from the current branch into
-its base branch would contain, before you open one.
-
-- **Files Changed** lists every file changed since the branch left the base (the merge
-  base, like a pull request's three-dot diff), as a folder tree or flat list, with
-  Source Control style A/M/D/R/U badges and `+added −removed` line counts. Changes that
-  landed on the base after you branched are not shown.
-- **Click a file** for a side-by-side diff: the base version on the left, your file on the
-  right. With uncommitted changes included, the right side is the editable working-tree
-  file. Use the inline icon to open the file itself.
-- **Open All Changes** (toolbar, repository or folder row) opens every diff in one
-  multi-file diff editor.
-- **Commits** lists the commits the pull request would contain, and shows how far the base
-  has moved ahead (`N behind origin/main`). Click a commit to see its own changes.
-- **Merge conflicts** predicts which committed files would conflict with the base, using
-  `git merge-tree` (Git 2.38+). Nothing is merged, checked out, or written to your branch.
-- **Change Base Branch...** (toolbar or repository row) picks any local or remote branch
-  for that repository; the choice is remembered per workspace. In the Branches view,
-  **Use as Compare Base** on any branch does the same.
-- **Include Uncommitted Changes** (in the `...` menu) toggles between your working tree
-  (staged, unstaged, and untracked files) and committed changes only, exactly as a pull
-  request would show them.
-- **Fetch and Refresh Comparison** fetches remotes so the base is current. The view also
-  reloads when files, branches, or settings change.
-
-By default the base is `branchHarbor.compare.baseBranch`, or, when that is empty, the
-remote's default branch (`origin/HEAD`), then `main`, then `master`. Remote-tracking
-branches (for example `origin/main`) are preferred over local ones, since pull requests
-target the remote. Run `git remote set-head origin --auto` if `origin/HEAD` is missing.
+- VS Code 1.103+ on Windows, macOS, or Linux, with the built-in Git extension enabled.
+- Git 2.31+ (2.38+ for merge conflict prediction) and working Git authentication
+  (credential helper or SSH agent).
+- A trusted, local workspace containing a Git repository. Remote SSH, WSL, and dev
+  containers work; browser-only and virtual workspaces do not.
 
 ## Actions
 

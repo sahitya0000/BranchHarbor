@@ -333,11 +333,7 @@ export async function activate(context: vscode.ExtensionContext) {
     if (!node || !comparison) { return; }
     const files = folder ? comparison.files.filter(file => file.path.startsWith(`${folder}/`)) : comparison.files;
     if (!files.length) { vscode.window.setStatusBarMessage(`Branch Harbor: no changes compared to ${shortRef(comparison.base)}`, 5000); return; }
-    const resources = files.map(file => {
-      const change = new ChangeNode(node, comparison, file, true);
-      const { left, right } = change.diff();
-      return [change.resource, left, right];
-    });
+    const resources = files.map(file => new ChangeNode(node, comparison, file, true).changes());
     const title = `${comparison.head ? shortRef(comparison.head) : 'HEAD'} ↔ ${shortRef(comparison.base)}`;
     await vscode.commands.executeCommand('vscode.changes', folder ? `${folder} (${title})` : title, resources);
   });
@@ -347,8 +343,8 @@ export async function activate(context: vscode.ExtensionContext) {
     const { parent, files } = await git.commitChanges(node.commit.oid);
     const resources = files.map(file => [
       vscode.Uri.joinPath(vscode.Uri.file(git.root), file.path),
-      contentUri(git.root, file.status === 'A' ? undefined : parent, file.oldPath ?? file.path),
-      contentUri(git.root, file.status === 'D' ? undefined : node.commit.oid, file.path),
+      file.status === 'A' ? undefined : contentUri(git.root, parent, file.oldPath ?? file.path),
+      file.status === 'D' ? undefined : contentUri(git.root, node.commit.oid, file.path),
     ]);
     await vscode.commands.executeCommand('vscode.changes', `${node.commit.oid.slice(0, 8)} ${node.commit.subject}`, resources);
   });

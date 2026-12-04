@@ -13,9 +13,12 @@ export interface CompareSettings { baseBranch: string; includeUncommitted: boole
 /** Per-repository base override chosen with Change Base; undefined uses the configured default. */
 export interface BaseStore { get(root: string): string | undefined; set(root: string, ref: string | undefined): Thenable<void> }
 
-/** Read-only document for a file at a commit; an empty ref yields an empty document. */
+/**
+ * Read-only document for a file at a commit; an empty ref yields an empty document.
+ * The path matches the workspace file so diff and multi-diff editors pair both sides as one file.
+ */
 export function contentUri(root: string, ref: string | undefined, file: string): vscode.Uri {
-  return vscode.Uri.from({ scheme: contentScheme, path: `/${file}`, query: JSON.stringify({ root, ref: ref ?? '', file }) });
+  return vscode.Uri.file(path.join(root, file)).with({ scheme: contentScheme, query: JSON.stringify({ root, ref: ref ?? '', file }) });
 }
 
 export class CompareContentProvider implements vscode.TextDocumentContentProvider {
@@ -121,6 +124,13 @@ export class ChangeNode extends vscode.TreeItem {
       : comparison.includeUncommitted ? this.resource : contentUri(root, comparison.headOid, file.path);
     const target = comparison.includeUncommitted ? 'Working Tree' : comparison.head ? shortRef(comparison.head) : 'HEAD';
     return { left, right, title: `${basename(file.path)} (${shortRef(comparison.base)} ↔ ${target})` };
+  }
+
+  /** Multi-diff entry; a missing side marks the file as added or deleted instead of an empty document. */
+  changes(): [vscode.Uri, vscode.Uri | undefined, vscode.Uri | undefined] {
+    const { left, right } = this.diff();
+    const { status } = this.file;
+    return [this.resource, status === 'A' || status === 'U' ? undefined : left, status === 'D' ? undefined : right];
   }
 }
 
