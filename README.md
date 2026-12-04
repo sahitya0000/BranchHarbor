@@ -24,7 +24,7 @@
   <a href="#safety-and-limitations">Safety</a>
 </p>
 
-![Compare with Base: changed files with status badges next to a side-by-side diff of the pull request](media/screenshots/compare-demo.gif)
+![Compare with Base: changed files with status badges, a predicted merge conflict, and a side-by-side diff of the pull request](media/screenshots/compare.png)
 
 ## Why Branch Harbor?
 
@@ -53,8 +53,6 @@ You can also download the `.vsix` from [Releases](https://github.com/sahitya0000
 
 **Your pull request, previewed in VS Code.** The Compare with Base view shows what a pull
 request from the current branch into its base branch would contain.
-
-![Compare with Base showing commits ahead, the base 2 commits ahead, a predicted merge conflict, and files changed with A/M/D/R/U badges and line counts](media/screenshots/compare.png)
 
 - **Files Changed** lists every file changed since the branch left the base (the merge
   base, like a pull request's three-dot diff), as a folder tree or flat list, with

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.3.0
+
+- Refresh the README with a feature overview and new screenshots of Compare with Base,
+	the Branches view, and the action picker.
 - Fix Open All Changes and commit diffs labelling every file as renamed (R): base documents
 	now share the workspace file's path, and added or deleted files have no placeholder side,
 	so the multi-file diff editor shows the correct A/M/D/R status.
