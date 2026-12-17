@@ -504,7 +504,7 @@
     "minimatch": "^11.0.1"
   },
   "devDependencies": {
-    "@types/node": "^22.20.7",
+    "@types/node": "^22.20.8",
     "@types/vscode": "1.103.0",
     "@vscode/test-electron": "^3.1.0",
     "@vscode/vsce": "^4.1.1",
